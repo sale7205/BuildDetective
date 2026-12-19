@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "build-detective": {
+      "command": "sh",
+      "args": [
+        "run.sh",
+        "serve"
+      ],
+      "cwd": ".",
+      "startup_timeout_sec": 120
+    }
+  }
+}

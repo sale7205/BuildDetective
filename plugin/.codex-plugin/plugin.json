@@ -1,0 +1,13 @@
+{
+  "name": "build-detective",
+  "version": "0.1.0",
+  "description": "BuildDetective local analysis toolkit",
+  "license": "MIT",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "BuildDetective",
+    "shortDescription": "Run BuildDetective analysis locally",
+    "category": "Developer Tools"
+  }
+}
