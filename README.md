@@ -1,20 +1,46 @@
-# BuildDetective
+![BuildDetective — Reproducible build diagnostics](docs/banner.svg)
 
-**Explain differences between archives, directories and build outputs.**
+[![Checks](https://github.com/sale7205/BuildDetective/actions/workflows/test.yml/badge.svg)](https://github.com/sale7205/BuildDetective/actions/workflows/test.yml)
+![Python](https://img.shields.io/badge/Python-3.12--3.14-376998)
+[![MCP](https://img.shields.io/badge/MCP-stdio-246b64)](#codex-and-mcp)
+[![MIT](https://img.shields.io/badge/license-MIT-56647a)](LICENSE)
 
-[Quickstart](#quickstart) · [Measured results](benchmark.json) · [Skill](plugin/skills/build-detective/SKILL.md) · [Source](plugin/engine.py) · [MIT](LICENSE)
+Compare archive members, directory trees and file bytes. BuildDetective separates content changes from timestamps, permissions and member ordering without extracting archives.
+
+[Quickstart](#quickstart) · [Benchmark](#benchmark) · [CLI](#cli) · [Codex and MCP](#codex-and-mcp) · [Source](plugin/engine.py)
 
 ## Quickstart
 
-From this folder on macOS or Linux, run the bundled example.
+Run the self-contained example on macOS or Linux with Git and either uv or Python 3 with pip and venv.
 
 ```sh
+git clone https://github.com/sale7205/BuildDetective.git
+cd BuildDetective
 ./run benchmark
 ```
 
-Four ZIP comparisons distinguished timestamp changes, modified bytes, member reordering and a byte-identical control. A separate test covers TAR ownership. The [fixture](plugin/checks.py) uses synthetic inputs. These checks exercise deterministic logic. They do not measure live model quality.
+The first run downloads locked dependencies and sets up a local environment. The launcher installs uv locally if needed. The CLI works without a model or API key.
 
-## Use your own data
+## Benchmark
+
+### Why do two builds have different hashes?
+
+Four generated ZIPs are compared with one baseline. Each test changes a single aspect of the build or repeats it unchanged.
+
+| Variant | Observation | What to investigate |
+| --- | --- | --- |
+| Timestamp | Same member bytes, different dates | Build epoch |
+| Content | Member SHA-256 differs | Generated files and inputs |
+| Order | Same entries in another sequence | File enumeration |
+| Control | Identical archive bytes | No action |
+
+A separate TAR test changes owner IDs. If member checks agree but file bytes differ, the report can flag an unexplained difference. Rebuild and compare raw bytes to confirm a fix.
+
+[Raw JSON](benchmark.json) · [Reproduce the fixture](plugin/checks.py)
+
+The benchmark uses synthetic inputs to test deterministic behavior. It does not measure model accuracy.
+
+## CLI
 
 ```sh
 ./run first.zip second.zip
@@ -22,26 +48,44 @@ Four ZIP comparisons distinguished timestamp changes, modified bytes, member reo
 
 Supports ZIP, TAR, directories and plain files. Archive members are streamed without extraction. Directory checks cover file content, permissions and symlink targets. Container headers and compression details may remain unexplained. Use trusted artifacts of reasonable size.
 
-## Codex skill and MCP server
+## Codex and MCP
+
+From the repository root, install the [Codex skill](plugin/skills/build-detective/SKILL.md) and its local MCP server together.
 
 ```sh
 codex plugin marketplace add "$PWD"
 codex plugin add build-detective@build-detective-tools
 ```
 
-Start a new session and ask the agent to use `$build-detective`. For another MCP client use the absolute path to `run` as the command and `["serve"]` as arguments. The MCP interface accepts structured data. File handling and local execution belong to the CLI. Your host model supplies the reasoning.
+In a new session, try this prompt.
 
-Use compare_manifests with left and right maps keyed by member name. Include sha256, time, mode and ownership when available.
+> Use `$build-detective` to compare these two build artifacts, separate content changes from metadata and suggest a controlled rebuild.
 
-Compare artifacts built from the same revision. Separate file content, member order and metadata. Trace each change to a build step. For timestamp differences suggest a fixed build epoch when supported. Rebuild twice and compare raw bytes before claiming reproducibility.
+Use `compare_manifests` with left and right maps keyed by member name. Include sha256, time, mode and ownership when available.
+
+Other MCP clients can start the server over stdio with this configuration. Replace the path with the absolute location of your checkout.
+
+```json
+{
+  "mcpServers": {
+    "build-detective": {
+      "command": "/absolute/path/to/BuildDetective/run",
+      "args": [
+        "serve"
+      ]
+    }
+  }
+}
+```
+
+The MCP tools process structured inputs. Use the CLI for local files and the host model for interpretation.
 
 ## Development
 
-Use Python 3 with venv and pip or an existing uv installation. On first launch the script installs uv locally if needed. uv resolves a compatible Python runtime and installs the locked packages. Initial setup needs network access. No model key is required for the CLI.
-
 ```sh
 ./run test
-./run benchmark
+./run benchmark > result.json
+diff -u benchmark.json result.json
 ```
 
-The tests exercise the benchmark, edge cases and a real client connected to the server over stdio. CI runs the suite on Linux and compares benchmark output with the committed report.
+The [test suite](plugin/test_plugin.py) connects a real MCP client over stdio. [CI](.github/workflows/test.yml) also checks that the generated results match the committed benchmark on Linux.
